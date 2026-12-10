@@ -19,8 +19,8 @@ p = rd(PARTNER)
 p = p.replace("<body>", '<body>\n<div style="background:#fff8e6;color:#8a5a00;font-size:12.5px;text-align:center;padding:8px 16px">미리보기예요. 접속 코드 칸에 16자리 아무 코드(예: K7QM-X2PD-R9WT-H4NB)를 입력하면 들어가져요.</div>', 1)
 p = p.replace("<script>\nvar M =", "<script>" + rd("scripts/brand_mock.js") + "</script><script>\nvar M =", 1)
 assert "/api/partner/login" in p
-bar = '''<div id="sw" style="position:sticky;top:0;z-index:5;display:flex;gap:8px;padding:10px 16px;background:#191f28"><button data-v="fa" class="on">관리자 페이지</button><button data-v="fp">파트너 브랜드 페이지</button></div>
-<style>#sw button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:8px 16px;background:#333b47;color:#cbd2d9;cursor:pointer}#sw button.on{background:#fff;color:#191f28}.pf{display:none;width:100%;height:calc(100vh - 56px);border:0;background:#f2f4f6}.pf.on{display:block}</style>
+bar = '''<div id="sw" style="position:sticky;top:0;z-index:5;display:flex;gap:8px;padding:10px 16px;background:#fff;border-bottom:1px solid #e5e8eb"><button data-v="fa" class="on">관리자 페이지</button><button data-v="fp">파트너 브랜드 페이지</button></div>
+<style>#sw button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:8px 16px;background:#f2f4f6;color:#4e5968;cursor:pointer}#sw button.on{background:#4E57A2;color:#fff}.pf{display:none;width:100%;height:calc(100vh - 56px);border:0;background:#f2f4f6}.pf.on{display:block}</style>
 <iframe id="fa" class="pf on" title="관리자 페이지"></iframe><iframe id="fp" class="pf" title="파트너 브랜드 페이지"></iframe>
 <script>document.getElementById("fa").srcdoc=@@A@@;document.getElementById("fp").srcdoc=@@P@@;
 [].forEach.call(document.querySelectorAll("#sw button"),function(b){b.onclick=function(){[].forEach.call(document.querySelectorAll("#sw button,.pf"),function(x){x.classList.remove("on")});b.classList.add("on");document.getElementById(b.dataset.v).classList.add("on")}})</script>'''
