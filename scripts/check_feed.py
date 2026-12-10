@@ -4,6 +4,12 @@ R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 o = os.path.join(tempfile.gettempdir(), "chk_feed.html")
 subprocess.run([sys.executable, os.path.join(R, "scripts/build_demo.py"), o], check=True, stdout=subprocess.DEVNULL, env=dict(os.environ, DEMO_MODE="checkout"))
 from playwright.sync_api import sync_playwright
+from PIL import Image
+WIDE = os.path.join(tempfile.gettempdir(), "wide.png")
+_im = Image.new("RGB", (1600, 900), (200, 120, 60))
+for _x in range(0, 1600, 100):
+    for _y in range(900): _im.putpixel((_x, _y), (0, 0, 0))
+_im.save(WIDE)
 err = []
 with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={"width": 390, "height": 900}); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -70,7 +76,7 @@ with sync_playwright() as p:
     if pg.locator(".tabs a.sk-wr").count() or "후기" not in [t.strip() for t in pg.locator(".tabs a").all_inner_texts()]: err.append("다른 화면에서 탭이 '후기'로 돌아오지 않아요")
     # 후기 사진 자르기: 가로로 긴 사진 -> 정사각형 1000x1000 JPEG만 만들어진다
     pg.evaluate("(()=>{var w=document.createElement('div');w.id='phw';w.innerHTML='<div data-ph></div><input type=file data-phf>';document.body.appendChild(w)})()")
-    pg.set_input_files("#phw [data-phf]", "/tmp/wide.png"); pg.wait_for_timeout(700)
+    pg.set_input_files("#phw [data-phf]", WIDE); pg.wait_for_timeout(700)
     if pg.locator(".cr-c").count() != 1: err.append("사진 자르기 화면이 안 떠요")
     else:
         bx = pg.locator(".cr-c").bounding_box()
@@ -83,7 +89,7 @@ with sync_playwright() as p:
         sz = pg.evaluate("src=>new Promise(r=>{var i=new Image();i.onload=()=>r([i.width,i.height]);i.src=src})", d) if d.startswith("data:image/jpeg") else None
         if sz != [1000, 1000]: err.append("자른 사진이 1000x1000 JPEG가 아니에요: %s" % (sz,))
         if pg.locator(".cr").count(): err.append("자르기 화면이 안 닫혀요")
-    pg.set_input_files("#phw [data-phf]", "/tmp/wide.png"); pg.wait_for_timeout(600); pg.click(".cr-x"); pg.wait_for_timeout(300)
+    pg.set_input_files("#phw [data-phf]", WIDE); pg.wait_for_timeout(600); pg.click(".cr-x"); pg.wait_for_timeout(300)
     if pg.locator(".cr").count() or pg.locator("#phw .ph-th").count() != 1: err.append("자르기 취소가 안 돼요")
     # 진단 화면에도 같은 하단 탭
     q = os.path.join(tempfile.gettempdir(), "chk_feed_quiz.html")
