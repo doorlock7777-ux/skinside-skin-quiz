@@ -283,6 +283,7 @@ function drawOrders(){
   list.forEach(function(o){
     var canCancel = o.status === "paid" && !Object.keys(o.shipments || {}).some(function(k){ return o.shipments[k] && o.shipments[k].tracking; });
     h += '<div class="oc"><div class="st"><b>' + (ST2[o.status] || o.status) + '</b>' + (o.status === "canceled" ? '<span>' + kdate(o.canceledAt || o.createdAt) + ' 취소</span>' : '') + (canCancel ? '<button type="button" class="more" data-omore="' + esc(o.id) + '" aria-label="더보기">&#8943;</button>' : '') + '</div>';
+    function rvMax(l){ var a = (l.unit || 0) * (l.q || 1); return a < 5000 ? 0 : Math.min(500, Math.floor(a * 3 / 100)); }
     o.items.forEach(function(l, ix){
       var p = P[l.id], key = o.id + "|" + l.id, sh = (o.shipments || {})[l.brand], tr = "";
       if(sh && sh.tracking){ var c = CARR[sh.carrier] || [sh.carrier, ""]; tr = '<div class="s"><a style="color:var(--pri);font-weight:700" target="_blank" rel="noopener" href="https://tracker.delivery/#/' + esc(c[1]) + '/' + encodeURIComponent(sh.tracking) + '">배송 조회</a> · ' + esc(c[0]) + ' ' + esc(sh.tracking) + '</div>'; }
@@ -290,7 +291,7 @@ function drawOrders(){
         + '<div class="lk"><a data-od="' + esc(o.id) + '">상세보기 &#8250;</a><a data-oc="' + esc(o.id + "|" + l.brand) + '">판매자정보/문의 &#8250;</a></div></div></div>';
       var acts = '';
       if(o.status !== "canceled"){
-        acts += DONE.indexOf(key) >= 0 ? '<button class="ob" disabled>리뷰 작성 완료</button>' : '<span class="obw"><button class="ob pri" data-rv="open" data-k="' + esc(key) + '">리뷰쓰기</button><i class="bub">최대 500P</i></span>';
+        acts += DONE.indexOf(key) >= 0 ? '<button class="ob" disabled>리뷰 작성 완료</button>' : '<span class="obw"><button class="ob pri" data-rv="open" data-k="' + esc(key) + '">리뷰쓰기</button>' + (rvMax(l) ? '<i class="bub">최대 ' + rvMax(l) + 'P</i>' : '') + '</span>';
       }
       if(p) acts += '<button class="ob" data-add="' + esc(l.id) + '" data-opt="' + (l.opt || 0) + '">장바구니 담기</button>';
       h += '<div class="obs">' + acts + '</div><div data-rvform="' + esc(key) + '"></div>';
