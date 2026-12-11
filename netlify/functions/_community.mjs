@@ -193,6 +193,7 @@ export async function confirmOrder(o, by = "customer", cfg) {
   if (o.status !== "shipped") return { error: "배송이 모두 시작된 주문만 구매확정할 수 있어요" };
   o.confirmedAt = new Date().toISOString(); o.confirmedBy = by;
   await orders().setJSON(o.id, o);
+  try { const { payReviewPoints } = await import("./_reviews.mjs"); await payReviewPoints(o); } catch {}
   return { ok: true, paid: await settleRefs(o) };
 }
 export async function autoConfirmIfDue(o, cfg) {
@@ -214,6 +215,7 @@ export async function settleRefs(o) {
 /* 취소·환불: 예정은 소멸, 이미 지급했다면 회수. brand 를 주면 그 브랜드 제품 줄만 */
 export async function voidRefs(o, brand) {
   let n = 0;
+  try { const { voidReviewPoints } = await import("./_reviews.mjs"); await voidReviewPoints(o, brand); } catch {}
   for (const l of (o.items || []).filter((x) => x.ref && x.refUser && (!brand || x.brand === brand))) {
     const list = await refsOf(l.refUser), x = list.find((y) => y.key === o.id + "|" + l.id);
     if (!x || x.status === "void") continue;
