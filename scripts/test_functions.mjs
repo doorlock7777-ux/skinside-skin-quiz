@@ -872,7 +872,7 @@ for (let i = 0; i < 5; i++) await call(brand, "/api/partner/login", "POST", { co
   globalThis.fetch = async (u, o) => /kauth.kakao.com\/oauth\/token/.test(u) ? new Response(JSON.stringify({ access_token: "AT" })) : new Response(JSON.stringify({ id: 4242, kakao_account: { profile: { nickname: "닉네임" }, email: "a@b.co", phone_number: "+82 10-1234-5678" } }));
   r = await A(new Request("https://x.test/api/auth/kakao/callback?code=c1&state=" + state, { headers: { cookie: sc } }));
   const ck = (r.headers.getSetCookie ? r.headers.getSetCookie() : [r.headers.get("set-cookie")]).map((x) => x.split(";")[0]).find((x) => /^sk_s=/.test(x));
-  ok(r.status === 302 && r.headers.get("location") === "/#/cart" && ck, "카카오 로그인 완료가 안 돼요 " + r.status);
+  ok(r.status === 302 && r.headers.get("location") === "/store#/cart" && ck, "카카오 로그인 완료가 안 돼요 " + r.status);
   const me = await (await A(new Request("https://x.test/api/me", { headers: { cookie: ck } }))).json();
   ok(me.user && me.user.id === "k_4242" && me.user.name === "닉네임" && me.user.phone === "01012345678", "카카오 회원 정보가 틀려요 " + JSON.stringify(me));
   r = await A(new Request("https://x.test/api/auth/kakao/callback?code=c1&state=bad", { headers: { cookie: sc } })); ok(r.status === 400, "잘못된 state가 통과해요");
@@ -887,7 +887,7 @@ for (let i = 0; i < 5; i++) await call(brand, "/api/partner/login", "POST", { co
   process.env.TEST_LOGIN = "1";
   r = await A(new Request("https://x.test/api/auth/kakao/start?as=bob&next=%23%2Fcart"));
   const ck = (r.headers.get("set-cookie") || "").split(";")[0];
-  ok(r.status === 302 && /^sk_s=/.test(ck) && r.headers.get("location") === "/#/cart", "시험 로그인이 안 돼요 " + r.status + r.headers.get("location"));
+  ok(r.status === 302 && /^sk_s=/.test(ck) && r.headers.get("location") === "/store#/cart", "시험 로그인이 안 돼요 " + r.status + r.headers.get("location"));
   const me = await (await A(new Request("https://x.test/api/me", { headers: { cookie: ck } }))).json();
   ok(me.user && me.user.id === "t_bob", "시험 로그인 회원이 안 보여요 " + JSON.stringify(me));
   if (saved === undefined) delete process.env.TEST_LOGIN; else process.env.TEST_LOGIN = saved;

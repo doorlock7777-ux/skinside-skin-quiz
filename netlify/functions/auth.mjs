@@ -17,7 +17,7 @@ export default async (req) => {
   if (process.env.TEST_LOGIN === "1" && p === "/api/auth/kakao/start") {
     const as = (u.searchParams.get("as") || "tester").replace(/[^A-Za-z0-9]/g, "").slice(0, 20) || "tester";
     const next = /^#\/[\w\-\/%.]*$/.test(u.searchParams.get("next") || "") ? u.searchParams.get("next") : "";
-    const h = new Headers({ location: "/" + next });
+    const h = new Headers({ location: "/store" + next });
     h.append("set-cookie", makeCookie("sk_s", { id: "t_" + as, name: "테스트" + as, email: as + "@example.com", phone: "01000000000", exp: Date.now() + 864e5 }, 86400));
     return new Response(null, { status: 302, headers: h });
   }
@@ -46,7 +46,7 @@ export default async (req) => {
     const k = me.kakao_account || {}, pr = k.profile || {}, ph = String(k.phone_number || "").replace(/^\+82\s?0?/, "0").replace(/[^0-9]/g, "");
     const sess = { id: "k_" + me.id, name: k.name || pr.nickname || "", email: k.email || "", phone: ph, exp: Date.now() + 30 * 864e5 };
     const next = /^#\/[\w\-\/%.]*$/.test(c.next || "") ? c.next : "";
-    const h = new Headers({ location: "/" + next });
+    const h = new Headers({ location: "/store" + next });
     h.append("set-cookie", makeCookie("sk_s", sess, 30 * 86400));
     h.append("set-cookie", clearCookie("sk_st"));
     return new Response(null, { status: 302, headers: h });
