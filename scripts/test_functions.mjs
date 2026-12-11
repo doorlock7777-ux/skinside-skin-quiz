@@ -859,14 +859,33 @@ for (let i = 0; i < 5; i++) await call(brand, "/api/partner/login", "POST", { co
   rb = await com.recordBuy("RB1", "uA"); ok(rb.counted === false, "내 후기 구매하기가 집계돼요");
   const cx = await call((await import(pathToFileURL(path.join(T, "functions/community.mjs")))).default, "/api/feed/buy", "POST", { id: "RB1" }, U1); ok(cx[0] === 200, "구매하기 집계 API 실패 " + JSON.stringify(cx[1]));
 }
+/* 카카오 로그인 */
+{
+  const A = (await import(pathToFileURL(path.join(T, "functions/auth.mjs")))).default, sv = { k: process.env.KAKAO_REST_API_KEY, t: process.env.TEST_LOGIN, f: globalThis.fetch };
+  delete process.env.TEST_LOGIN; delete process.env.KAKAO_REST_API_KEY;
+  let r = await A(new Request("https://x.test/api/auth/kakao/start")); ok(r.status === 503, "카카오 키가 없는데 로그인이 열려요 " + r.status);
+  process.env.KAKAO_REST_API_KEY = "KEY123";
+  r = await A(new Request("https://x.test/api/auth/kakao/start?next=%23%2Fcart"));
+  const loc = new URL(r.headers.get("location")), sc = (r.headers.get("set-cookie") || "").split(";")[0];
+  ok(r.status === 302 && loc.host === "kauth.kakao.com" && loc.searchParams.get("client_id") === "KEY123" && loc.searchParams.get("redirect_uri") === "https://x.test/api/auth/kakao/callback", "카카오 로그인 시작 주소가 틀려요 " + loc);
+  const state = loc.searchParams.get("state");
+  globalThis.fetch = async (u, o) => /kauth.kakao.com\/oauth\/token/.test(u) ? new Response(JSON.stringify({ access_token: "AT" })) : new Response(JSON.stringify({ id: 4242, kakao_account: { profile: { nickname: "닉네임" }, email: "a@b.co", phone_number: "+82 10-1234-5678" } }));
+  r = await A(new Request("https://x.test/api/auth/kakao/callback?code=c1&state=" + state, { headers: { cookie: sc } }));
+  const ck = (r.headers.getSetCookie ? r.headers.getSetCookie() : [r.headers.get("set-cookie")]).map((x) => x.split(";")[0]).find((x) => /^sk_s=/.test(x));
+  ok(r.status === 302 && r.headers.get("location") === "/#/cart" && ck, "카카오 로그인 완료가 안 돼요 " + r.status);
+  const me = await (await A(new Request("https://x.test/api/me", { headers: { cookie: ck } }))).json();
+  ok(me.user && me.user.id === "k_4242" && me.user.name === "닉네임" && me.user.phone === "01012345678", "카카오 회원 정보가 틀려요 " + JSON.stringify(me));
+  r = await A(new Request("https://x.test/api/auth/kakao/callback?code=c1&state=bad", { headers: { cookie: sc } })); ok(r.status === 400, "잘못된 state가 통과해요");
+  globalThis.fetch = sv.f; if (sv.k === undefined) delete process.env.KAKAO_REST_API_KEY; else process.env.KAKAO_REST_API_KEY = sv.k; if (sv.t !== undefined) process.env.TEST_LOGIN = sv.t;
+}
 /* 시험용 로그인은 TEST_LOGIN=1 일 때만 */
 {
   const A = (await import(pathToFileURL(path.join(T, "functions/auth.mjs")))).default, saved = process.env.TEST_LOGIN;
   delete process.env.TEST_LOGIN;
-  let r = await A(new Request("https://x.test/api/auth/naver/start?as=bob"));
+  let r = await A(new Request("https://x.test/api/auth/kakao/start?as=bob"));
   ok(r.status === 503 && !r.headers.get("set-cookie"), "TEST_LOGIN 없이 시험 로그인이 열려요 " + r.status);
   process.env.TEST_LOGIN = "1";
-  r = await A(new Request("https://x.test/api/auth/naver/start?as=bob&next=%23%2Fcart"));
+  r = await A(new Request("https://x.test/api/auth/kakao/start?as=bob&next=%23%2Fcart"));
   const ck = (r.headers.get("set-cookie") || "").split(";")[0];
   ok(r.status === 302 && /^sk_s=/.test(ck) && r.headers.get("location") === "/#/cart", "시험 로그인이 안 돼요 " + r.status + r.headers.get("location"));
   const me = await (await A(new Request("https://x.test/api/me", { headers: { cookie: ck } }))).json();

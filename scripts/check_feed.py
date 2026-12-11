@@ -20,7 +20,7 @@ with sync_playwright() as p:
     # 로그인 전: 후기 탭은 로그인 안내
     pg.click(".tabs a:has-text('후기')"); pg.wait_for_timeout(400)
     if pg.locator(".fdp").count(): err.append("로그인 전인데 후기가 보여요")
-    pg.click("text=네이버로 시작하기 (데모)"); pg.wait_for_timeout(900)
+    pg.click("text=카카오로 시작하기 (데모)"); pg.wait_for_timeout(900)
     if pg.locator(".fdp").count() != 3: err.append("후기 3개가 안 보여요: %d" % pg.locator(".fdp").count())
     # 후기 화면: 안내 문구와 '내 후기 쓰러 가기' 없음, 탭이 '후기 작성'(수첩+연필, 대표색)으로 바뀜
     if pg.locator(".sec .sub").count() or pg.locator(".fd-write").count(): err.append("후기 화면에 안내 문구/후기 쓰러 가기가 남아 있어요")

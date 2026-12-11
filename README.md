@@ -6,7 +6,7 @@
 - 브랜드 메일/수수료율: `netlify/functions/_brands.mjs` (공개되지 않음)
 
 ## Netlify 환경변수
-SESSION_SECRET(임의 32자 이상), NAVER_CLIENT_ID, NAVER_CLIENT_SECRET,
+SESSION_SECRET(임의 32자 이상), KAKAO_REST_API_KEY(카카오 로그인 REST API 키), KAKAO_CLIENT_SECRET(선택),
 TOSS_SECRET_KEY, RESEND_API_KEY, MAIL_FROM, NOTIFY_EMAIL
 관리자 로그인: ADMIN_ID(아이디), ADMIN_PW_HASH, ADMIN_PW2_HASH (비밀번호 해시. `node scripts/hash_secret.mjs "비밀번호"`로 만들어요. 비밀번호 원문은 넣지 않아요)
 

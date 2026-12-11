@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 err = []
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={"width": 400, "height": 1200}); pg.goto("file://" + o); pg.wait_for_timeout(900)
-    pg.click(".pc >> nth=0"); pg.wait_for_timeout(300); pg.click("text=바로 구매"); pg.wait_for_timeout(400); pg.click("text=네이버로 시작하기 (데모)"); pg.wait_for_timeout(900)
+    pg.click(".pc >> nth=0"); pg.wait_for_timeout(300); pg.click("text=바로 구매"); pg.wait_for_timeout(400); pg.click("text=카카오로 시작하기 (데모)"); pg.wait_for_timeout(900)
     t = pg.locator(".pay2 button").all_inner_texts()
     if not t or "네이버페이" not in t[0]: err.append("결제수단 첫 번째가 네이버페이가 아니에요: %s" % t)
     if "on" not in (pg.locator(".pay2 button").first.get_attribute("class") or ""): err.append("네이버페이가 기본 선택이 아니에요")

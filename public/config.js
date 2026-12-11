@@ -7,7 +7,7 @@ window.SK = {
   MODE: "link",
   /* 토스페이먼츠 클라이언트 키 (test_ck_... 또는 live_ck_...) */
   TOSS_CLIENT_KEY: "",
-  /* 네이버 로그인 사용 여부: 서버에 NAVER_CLIENT_ID 설정 후 true */
+  /* 카카오 로그인 사용 여부: 서버에 KAKAO_REST_API_KEY 설정 후 true */
   LOGIN: false,
   STORE_URL: "https://generalstudio.co.kr/channels/L2NoYW5uZWxzLzE5MzMz/pages/store",
   KAKAO_URL: "https://pf.kakao.com/_ZujbG/friend"

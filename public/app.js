@@ -184,8 +184,8 @@ function sumBox(t, pts){ pts = pts || 0; return '<div class="sum"><div><span>상
 
 /* 로그인 */
 function loginBox(next){
-  return '<div class="empty"><h2 style="color:var(--ink)">네이버로 3초 만에 시작해요</h2><p>주문 내역과 배송 조회를 위해 로그인이 필요해요.</p>'
-    + (CFG.LOGIN ? (DEMO ? '<button class="btn" data-demo-login style="display:inline-block;padding:14px 26px;background:#03c75a">네이버로 시작하기 (데모)</button>' : '<a class="btn" style="display:inline-block;padding:14px 26px;background:#03c75a" href="/api/auth/naver/start?next=' + encodeURIComponent(next) + '">네이버로 시작하기</a>') : '<div class="ntc">로그인 기능은 준비 중이에요.</div>') + '</div>';
+  return '<div class="empty"><h2 style="color:var(--ink)">카카오로 3초 만에 시작해요</h2><p>주문 내역과 배송 조회를 위해 로그인이 필요해요.</p>'
+    + (CFG.LOGIN ? (DEMO ? '<button class="btn" data-demo-login style="display:inline-block;padding:14px 26px;background:#fee500;color:#191919">카카오로 시작하기 (데모)</button>' : '<a class="btn" style="display:inline-block;padding:14px 26px;background:#fee500;color:#191919" href="/api/auth/kakao/start?next=' + encodeURIComponent(next) + '">카카오로 시작하기</a>') : '<div class="ntc">로그인 기능은 준비 중이에요.</div>') + '</div>';
 }
 
 /* 주문서 */
