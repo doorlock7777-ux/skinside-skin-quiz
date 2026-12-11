@@ -859,4 +859,18 @@ for (let i = 0; i < 5; i++) await call(brand, "/api/partner/login", "POST", { co
   rb = await com.recordBuy("RB1", "uA"); ok(rb.counted === false, "내 후기 구매하기가 집계돼요");
   const cx = await call((await import(pathToFileURL(path.join(T, "functions/community.mjs")))).default, "/api/feed/buy", "POST", { id: "RB1" }, U1); ok(cx[0] === 200, "구매하기 집계 API 실패 " + JSON.stringify(cx[1]));
 }
+/* 시험용 로그인은 TEST_LOGIN=1 일 때만 */
+{
+  const A = (await import(pathToFileURL(path.join(T, "functions/auth.mjs")))).default, saved = process.env.TEST_LOGIN;
+  delete process.env.TEST_LOGIN;
+  let r = await A(new Request("https://x.test/api/auth/naver/start?as=bob"));
+  ok(r.status === 503 && !r.headers.get("set-cookie"), "TEST_LOGIN 없이 시험 로그인이 열려요 " + r.status);
+  process.env.TEST_LOGIN = "1";
+  r = await A(new Request("https://x.test/api/auth/naver/start?as=bob&next=%23%2Fcart"));
+  const ck = (r.headers.get("set-cookie") || "").split(";")[0];
+  ok(r.status === 302 && /^sk_s=/.test(ck) && r.headers.get("location") === "/#/cart", "시험 로그인이 안 돼요 " + r.status + r.headers.get("location"));
+  const me = await (await A(new Request("https://x.test/api/me", { headers: { cookie: ck } }))).json();
+  ok(me.user && me.user.id === "t_bob", "시험 로그인 회원이 안 보여요 " + JSON.stringify(me));
+  if (saved === undefined) delete process.env.TEST_LOGIN; else process.env.TEST_LOGIN = saved;
+}
 console.log(errs.length ? "FAIL\n" + errs.join("\n") : "OK: 관리자 API 시험 통과"); process.exit(errs.length ? 1 : 0);

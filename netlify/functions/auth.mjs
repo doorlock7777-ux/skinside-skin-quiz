@@ -12,6 +12,15 @@ export default async (req) => {
   if (p === "/api/logout") {
     return json({ ok: true }, 200, { "set-cookie": clearCookie("sk_s") });
   }
+  /* 테스트 전용 로그인: 환경변수 TEST_LOGIN=1 인 시험용 사이트에서만 동작한다. 실제 사이트(skinside.co.kr)에는 절대 설정하지 않는다.
+     네이버 앱 검수 없이 결제 흐름을 시험하려는 용도. ?as=이름 으로 서로 다른 시험 회원을 만들 수 있다. */
+  if (process.env.TEST_LOGIN === "1" && p === "/api/auth/naver/start") {
+    const as = (u.searchParams.get("as") || "tester").replace(/[^A-Za-z0-9]/g, "").slice(0, 20) || "tester";
+    const next = /^#\/[\w\-\/%.]*$/.test(u.searchParams.get("next") || "") ? u.searchParams.get("next") : "";
+    const h = new Headers({ location: "/" + next });
+    h.append("set-cookie", makeCookie("sk_s", { id: "t_" + as, name: "테스트" + as, email: as + "@example.com", phone: "01000000000", exp: Date.now() + 864e5 }, 86400));
+    return new Response(null, { status: 302, headers: h });
+  }
   if (!id || !secret) return new Response("네이버 로그인이 아직 설정되지 않았어요.", { status: 503 });
 
   if (p === "/api/auth/naver/start") {
