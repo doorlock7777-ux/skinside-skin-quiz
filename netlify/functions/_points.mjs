@@ -4,9 +4,11 @@ import { orders, userIdx } from "./_lib.mjs";
 
 /* 포인트: 현금처럼 결제에 쓸 수 있다. 장부(ledger)에 한 줄씩 남기고, 같은 사건(key)은 한 번만 반영한다.
    적립 500P(리뷰) / 사용(주문 생성 때 미리 잡아둠) / 반환(취소·환불·결제 실패) / 회수(삭제된 리뷰, 취소된 주문의 리뷰) */
-export const REVIEW_POINTS = 500; /* 리뷰 1건 상한 */
-export const REVIEW_RATE = 3; /* 제품 줄 금액의 3%까지 (상한 500P). 싼 제품을 쪼개 사서 포인트만 모으는 걸 막는다 */
-export const reviewPoints = (l) => Math.max(0, Math.min(REVIEW_POINTS, Math.floor(((l && l.unit) || 0) * ((l && l.q) || 1) * REVIEW_RATE / 100)));
+export const REVIEW_POINTS = 500; /* 사진 리뷰 1건 상한 */
+export const REVIEW_TEXT_POINTS = 300; /* 글만 쓴 리뷰 1건 상한 */
+export const REVIEW_RATE = 3; /* 제품 줄 금액의 3%까지. 싼 제품을 쪼개 사서 포인트만 모으는 걸 막는다 */
+export const REVIEW_MIN_LINE = 5000; /* 줄 금액이 이보다 작으면 리뷰 포인트 없음 */
+export const reviewPoints = (l, hasPhoto = false) => { const amt = ((l && l.unit) || 0) * ((l && l.q) || 1); return amt < REVIEW_MIN_LINE ? 0 : Math.max(0, Math.min(hasPhoto ? REVIEW_POINTS : REVIEW_TEXT_POINTS, Math.floor(amt * REVIEW_RATE / 100))); };
 export const MIN_PAY = 100; /* 토스는 0원 결제를 받지 않아서 최소 이만큼은 결제해야 한다 */
 export const HOLD_MIN = 30; /* 결제를 끝내지 않은 주문이 포인트를 잡아두는 최대 시간(분) */
 const st = () => getStore({ name: "points", consistency: "strong" });

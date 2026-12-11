@@ -520,7 +520,7 @@ const paidOrder = async (U, body) => { const [s1, o] = await mkOrder(U, body); i
   xo = await lastOrder(OP); ok(xo.status === "paid", "포인트 주문 결제 확정 실패");
   { const r = home.monthSettle([xo], month)[0]; ok(r.sales === 9900 && r.payout === 9900, "포인트 사용이 브랜드 정산을 줄여요 " + JSON.stringify(r)); }
   // 배송 전에도 리뷰 가능, 포인트는 구매확정 때(제품 금액의 3%, 최대 500P), 같은 리뷰 중복 없음
-  const B1 = await bal(U1); const lineGP = xo.items.find((l) => l.id === "grafen-patch"), EXP = Math.min(500, Math.floor(lineGP.unit * lineGP.q * 3 / 100));
+  const B1 = await bal(U1); const lineGP = xo.items.find((l) => l.id === "grafen-patch"), EXP = Math.min(300, Math.floor(lineGP.unit * lineGP.q * 3 / 100));
   const revMod = await import(pathToFileURL(path.join(T, "functions/_reviews.mjs")));
   [s, j] = await rvNew(U1, OP, "grafen-patch", 5, "배송 전인데 먼저 씁니다"); ok(s === 200 && j.points === 0 && j.pending === EXP && EXP > 0, "배송 전 리뷰 작성/지급 예정 실패 " + JSON.stringify(j));
   ok(await bal(U1) === B1, "구매확정 전에 리뷰 포인트가 지급돼요");
@@ -532,14 +532,14 @@ const paidOrder = async (U, body) => { const [s1, o] = await mkOrder(U, body); i
   // 쪼개 사기 방지(금액의 3%, 상한 500P)와 환불 때 지급 취소·회수
   { const mkO = (id, items, extra = {}) => ({ id, userId: "u-rv", userName: "리뷰어", status: "shipped", items, ...extra });
     const cheap = { id: "grafen-patch", brand: "grafen", name: "싼 것", q: 1, unit: 5000 }, big = { id: "bonkorea-cl", brand: "bonkorea", name: "큰 것", q: 3, unit: 30000 };
-    ok(ptMod.reviewPoints(cheap) === 150 && ptMod.reviewPoints(big) === 500 && ptMod.reviewPoints({ unit: 100, q: 1 }) === 3, "리뷰 포인트 계산이 달라요");
+    ok(ptMod.reviewPoints(cheap) === 150 && ptMod.reviewPoints(big) === 300 && ptMod.reviewPoints(big, true) === 500 && ptMod.reviewPoints({ unit: 4900, q: 1 }, true) === 0 && ptMod.reviewPoints({ unit: 1000, q: 4 }) === 0, "리뷰 포인트 계산이 달라요");
     const o1 = mkO("RVX1", [cheap, big]); const uu = { id: "u-rv", name: "리뷰어" };
     let r1 = await revMod.createReview(uu, o1, "grafen-patch", 5, "싼 제품 후기입니다", []); let r2 = await revMod.createReview(uu, o1, "bonkorea-cl", 5, "큰 제품 후기입니다", []);
-    ok(!r1.error && !r2.error && r1.pending === 150 && r2.pending === 500, "지급 예정 금액이 달라요 " + JSON.stringify([r1.pending, r2.pending]));
+    ok(!r1.error && !r2.error && r1.pending === 150 && r2.pending === 300, "지급 예정 금액이 달라요 " + JSON.stringify([r1.pending, r2.pending]));
     const BX = await ptMod.balance("u-rv");
     o1.refunds = [{ brand: "grafen", amount: 5000, ticketId: "T" }]; await revMod.voidReviewPoints(o1, "grafen");
     o1.confirmedAt = new Date().toISOString();
-    ok((await revMod.payReviewPoints(o1)) === 500 && await ptMod.balance("u-rv") === BX + 500, "환불된 브랜드 줄의 리뷰 포인트가 지급돼요");
+    ok((await revMod.payReviewPoints(o1)) === 300 && await ptMod.balance("u-rv") === BX + 300, "환불된 브랜드 줄의 리뷰 포인트가 지급돼요");
     await revMod.voidReviewPoints(o1, "bonkorea");
     ok(await ptMod.balance("u-rv") === BX, "구매확정 뒤 환불인데 지급한 리뷰 포인트를 회수하지 않아요");
     ok((await revMod.payReviewPoints(o1)) === 0 && await ptMod.balance("u-rv") === BX, "환불된 줄이 다시 지급돼요"); }

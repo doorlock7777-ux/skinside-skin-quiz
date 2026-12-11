@@ -65,7 +65,7 @@ export async function createReview(user, o, productId, rating, text, photos) {
   if ((await allReviews()).some((x) => x.orderId === o.id && x.productId === productId)) return { error: "이미 리뷰를 작성했어요" };
   const r = { id: "R" + Date.now().toString(36).toUpperCase() + randomBytes(2).toString("hex").toUpperCase(), productId, productName: line.name, brand: line.brand, orderId: o.id, userId: user.id, userName: mask(o.userName || user.name), rating: n, text: t, photos: [], createdAt: new Date().toISOString(), status: "visible", best: false, read: { brand: false, admin: false }, delReq: null };
   for (let i = 0; i < ph.files.length; i++) { await imgStore().setJSON(r.id + "-" + i, ph.files[i]); r.photos.push(`/api/review/img?id=${r.id}&n=${i}`); }
-  r.pts = reviewPoints(line); r.ptDone = false; /* 포인트는 구매확정 때 지급(이미 확정된 주문이면 바로) */
+  r.pts = reviewPoints(line, ph.files.length > 0); r.ptDone = false; /* 포인트는 구매확정 때 지급(이미 확정된 주문이면 바로) */
   await save(r);
   let got = 0;
   if (o.confirmedAt && r.pts > 0) { const pt = await earnReview(user.id, o.id, productId, r.pts).catch(() => null); if (pt && pt.done) { r.ptDone = true; await save(r); got = r.pts; } }
