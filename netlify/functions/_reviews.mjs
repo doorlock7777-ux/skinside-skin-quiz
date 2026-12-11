@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { BRANDS, mail, esc } from "./_lib.mjs";
-import { earnReview, clawReview, REVIEW_POINTS } from "./_points.mjs";
+import { earnReview, clawReview, reviewPoints } from "./_points.mjs";
 
 /* 리뷰. 브랜드는 리뷰를 직접 지울 수 없고, 악의적인 리뷰는 삭제 요청만 할 수 있다. 관리자가 승인하면 소비자 화면에서 사라진다(기록은 남김). */
 export const reviewStore = () => getStore({ name: "reviews", consistency: "strong" });
@@ -65,11 +65,13 @@ export async function createReview(user, o, productId, rating, text, photos) {
   if ((await allReviews()).some((x) => x.orderId === o.id && x.productId === productId)) return { error: "이미 리뷰를 작성했어요" };
   const r = { id: "R" + Date.now().toString(36).toUpperCase() + randomBytes(2).toString("hex").toUpperCase(), productId, productName: line.name, brand: line.brand, orderId: o.id, userId: user.id, userName: mask(o.userName || user.name), rating: n, text: t, photos: [], createdAt: new Date().toISOString(), status: "visible", best: false, read: { brand: false, admin: false }, delReq: null };
   for (let i = 0; i < ph.files.length; i++) { await imgStore().setJSON(r.id + "-" + i, ph.files[i]); r.photos.push(`/api/review/img?id=${r.id}&n=${i}`); }
+  r.pts = reviewPoints(line); r.ptDone = false; /* 포인트는 구매확정 때 지급(이미 확정된 주문이면 바로) */
   await save(r);
-  const pt = await earnReview(user.id, o.id, productId).catch(() => null);
+  let got = 0;
+  if (o.confirmedAt && r.pts > 0) { const pt = await earnReview(user.id, o.id, productId, r.pts).catch(() => null); if (pt && pt.done) { r.ptDone = true; await save(r); got = r.pts; } }
   const b = BRANDS[r.brand];
   if (n <= LOW && b && b.email) await mail(b.email, `[스킨인사이드] 낮은 평점 리뷰가 등록됐어요 (${n}점)`, `<p>${esc(r.productName)}에 ${n}점 리뷰가 등록됐어요.</p><p style="padding:12px;background:#f2f4f6;border-radius:8px">${esc(r.text)}</p><p>파트너 페이지의 리뷰 메뉴에서 확인하고, 악의적인 내용이면 삭제 요청을 할 수 있어요.</p>`);
-  return { review: r, points: pt && pt.done ? REVIEW_POINTS : 0 };
+  return { review: r, points: got, pending: got ? 0 : r.pts };
 }
 
 /* 소비자에게 보이는 목록: 베스트(최신순) 먼저, 그 다음 최신순 */
@@ -130,6 +132,24 @@ export async function decide(r, action) {
   const b = BRANDS[r.brand];
   if (r.delReq && r.delReq.status && b && b.email) await mail(b.email, `[스킨인사이드] 리뷰 삭제 요청이 ${r.delReq.status === "approved" ? "승인" : "거부"}됐어요`, `<p>${esc(r.productName)} 리뷰 삭제 요청이 ${r.delReq.status === "approved" ? "승인되어 삭제됐어요" : "거부됐어요"}.</p>`);
   return { review: r };
+}
+
+/* 구매확정: 그 주문에 쓴 리뷰의 포인트를 지급한다. 이미 환불된 브랜드 줄은 지급하지 않는다 */
+export async function payReviewPoints(o) {
+  const refunded = new Set((o.refunds || []).map((x) => x.brand).filter(Boolean)); let n = 0;
+  for (const r of (await allReviews()).filter((x) => x.orderId === o.id && vis(x) && x.ptDone === false && x.pts > 0)) {
+    if (refunded.has(r.brand)) { r.ptDone = "void"; await save(r); continue; }
+    const pt = await earnReview(r.userId, o.id, r.productId, r.pts).catch(() => null);
+    if (pt) { r.ptDone = true; await save(r); if (pt.done) n += r.pts; }
+  }
+  return n;
+}
+/* 환불·취소: 지급 전이면 지급 취소, 지급했으면 회수. brand 를 주면 그 브랜드 줄만 */
+export async function voidReviewPoints(o, brand) {
+  for (const r of (await allReviews()).filter((x) => x.orderId === o.id && (!brand || x.brand === brand) && (x.ptDone === true || x.ptDone === false))) {
+    if (r.ptDone === true) await clawReview(r.userId, r.orderId, r.productId, "환불로 회수").catch(() => {});
+    r.ptDone = "void"; await save(r);
+  }
 }
 
 /* 주문이 취소되면 그 주문의 리뷰를 숨기고 적립한 포인트를 회수한다 */
