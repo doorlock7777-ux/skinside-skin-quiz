@@ -581,6 +581,26 @@ const paidOrder = async (U, body) => { const [s1, o] = await mkOrder(U, body); i
   ok(xo.refunds.reduce((a, r) => a + r.amount, 0) === 42800 && xo.refunds.reduce((a, r) => a + (r.cash || 0), 0) === 41800 && xo.pointsReturned === 1000 && await bal(U1) === BP + 1000, "부분환불 뒤 취소 합계가 결제/포인트와 달라요 " + JSON.stringify({ r: xo.refunds, pr: xo.pointsReturned }));
   { const r = home.monthSettle([xo], month); ok(r.every((y) => y.sales === y.refund), "포인트 주문 취소가 정산에 남아요"); }
 
+  // 반품 사유·상품 단위 환불·배송비 규칙
+  { const B2 = { id: "bonkorea-b", brand: "bonkorea", name: "본코리아 B", optName: "", q: 1, unit: 20000 };
+    const ret = async (oid, body) => { const [s1, j1] = await call(csApi, "/api/cs/new", "POST", { orderId: oid, brand: "bonkorea", type: "return", text: "반품합니다", ...body }, U1); if (s1 !== 200) return { s: s1, j: j1 };
+      await call(brand, "/api/partner/cs/decide", "POST", { id: j1.ticket.id, action: "approve" }, BH); TOSS.calls.length = 0;
+      const [s2, j2] = await call(brand, "/api/partner/cs/received", "POST", { id: j1.ticket.id }, BH); return { s: s2, j: j2, tid: j1.ticket.id }; };
+    // 무료배송 주문에서 한 줄만 단순 변심 반품: 남은 금액이 기준 미만이면 배송비 차감, 같은 브랜드의 다른 줄은 그대로
+    await lib.orders().setJSON("SKRT0001", mk("SKRT0001", [BK(1), B2], "shipped", 4, { sub: 49900, shipFee: 0, total: 49900, shipRule: { fee: 3000, freeOver: 30000 }, shipments: shippedBK }));
+    let r = await ret("SKRT0001", { reason: "change", lines: [1] }); ok(r.s === 200 && TOSS.calls[0].body.cancelAmount === 17000, "단순 변심 반품에 배송비가 차감되지 않아요 " + JSON.stringify(TOSS.calls));
+    xo = await lastOrder("SKRT0001"); ok(xo.refunds.length === 1 && xo.refunds[0].amount === 20000 && xo.refunds[0].cash === 17000 && xo.refunds[0].lines[0] === 1 && xo.refunds[0].shipKeep === 3000, "상품 단위 환불 기록이 달라요 " + JSON.stringify(xo.refunds));
+    r = await ret("SKRT0001", { reason: "change", lines: [1] }); ok(r.s === 400 && /반품할 상품/.test(r.j.error), "이미 반품한 상품을 또 반품할 수 있어요 " + JSON.stringify(r.j));
+    r = await ret("SKRT0001", { reason: "fault", lines: [0] }); ok(r.s === 200 && TOSS.calls[0].body.cancelAmount === 29900, "나머지 상품 반품 환불이 달라요 " + JSON.stringify(TOSS.calls));
+    xo = await lastOrder("SKRT0001"); ok(xo.refunds.reduce((a, y) => a + y.amount, 0) === 49900 && xo.refunds.reduce((a, y) => a + (y.cash || 0), 0) === 46900, "반품 합계가 결제액과 달라요 " + JSON.stringify(xo.refunds));
+    { const m = home.monthSettle([xo], month).find((y) => y.brand === "bonkorea"); ok(m && m.sales === m.refund, "상품 단위 반품이 정산에 반영되지 않아요 " + JSON.stringify(m)); }
+    // 유료 배송 주문: 단순 변심은 배송비 환불 없음, 불량·오배송이고 전부 반품이면 배송비까지 환불
+    await lib.orders().setJSON("SKRT0002", mkp("SKRT0002", [BK(1)], "shipped", 4, { shipRule: { fee: 3000, freeOver: 30000 }, shipments: shippedBK }));
+    r = await ret("SKRT0002", { reason: "change" }); ok(r.s === 200 && TOSS.calls[0].body.cancelAmount === 29900, "단순 변심인데 배송비가 환불돼요 " + JSON.stringify(TOSS.calls));
+    await lib.orders().setJSON("SKRT0003", mkp("SKRT0003", [BK(1)], "shipped", 4, { shipRule: { fee: 3000, freeOver: 30000 }, shipments: shippedBK }));
+    r = await ret("SKRT0003", { reason: "fault" }); ok(r.s === 200 && TOSS.calls[0].body.cancelAmount === 32900, "불량·오배송인데 배송비가 환불되지 않아요 " + JSON.stringify(TOSS.calls));
+    xo = await lastOrder("SKRT0003"); ok(xo.refunds.some((y) => y.brand === "_ship" && y.amount === 3000) && xo.refunds.reduce((a, y) => a + (y.cash || 0), 0) === 32900, "불량 반품 배송비 환불 기록이 달라요 " + JSON.stringify(xo.refunds)); }
+
   // 결제 안 한 주문의 포인트는 새 주문을 만들 때 풀리고, 뒤늦게 결제되면 다시 잡힌다 / 잔액이 모자라면 승인 전에 막는다
   const BQ = await bal(U1);
   [s, j] = await mkOrder(U1, { usePoints: 200 }); const OA = j.orderId; ok(await bal(U1) === BQ - 200, "주문 A 포인트 잡기 실패");

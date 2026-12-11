@@ -12,7 +12,7 @@ export default async (req) => { await loadBrands();
   const b = await req.json().catch(() => ({}));
   if (p === "/api/cs/new") {
     const o = await orders().get(String(b.orderId || ""), { type: "json" });
-    const r = await createTicket(user, o, String(b.brand || ""), String(b.type || ""), b.text);
+    const r = await createTicket(user, o, String(b.brand || ""), String(b.type || ""), b.text, { reason: b.reason, lines: b.lines });
     return r.error ? json({ error: r.error }, 400) : json({ ok: true, ticket: forCustomer(r.ticket) });
   }
   const t = await getTicket(b.id);

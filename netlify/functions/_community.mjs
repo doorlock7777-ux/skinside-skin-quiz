@@ -213,10 +213,10 @@ export async function settleRefs(o) {
   return paid;
 }
 /* 취소·환불: 예정은 소멸, 이미 지급했다면 회수. brand 를 주면 그 브랜드 제품 줄만 */
-export async function voidRefs(o, brand) {
+export async function voidRefs(o, brand, ids) {
   let n = 0;
-  try { const { voidReviewPoints } = await import("./_reviews.mjs"); await voidReviewPoints(o, brand); } catch {}
-  for (const l of (o.items || []).filter((x) => x.ref && x.refUser && (!brand || x.brand === brand))) {
+  try { const { voidReviewPoints } = await import("./_reviews.mjs"); await voidReviewPoints(o, brand, ids); } catch {}
+  for (const l of (o.items || []).filter((x) => x.ref && x.refUser && (!brand || x.brand === brand) && (!ids || ids.has(x.id)))) {
     const list = await refsOf(l.refUser), x = list.find((y) => y.key === o.id + "|" + l.id);
     if (!x || x.status === "void") continue;
     if (x.status === "earned") await apply(l.refUser, -x.amount, "claw", "후기 구매 적립 회수", "refc-" + x.key, { orderId: o.id });
