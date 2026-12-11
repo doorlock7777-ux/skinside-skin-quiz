@@ -78,7 +78,7 @@ export default async (req) => { await loadBrands();
   }
   const order = {
     id, userId: user.id, userName: user.name, userEmail: user.email, items, ship,
-    sub, shipFee: fee, total: sub + fee, pointsUsed: pts, payAmount: sub + fee - pts, reqKey, status: "pending", createdAt: new Date().toISOString(), shipments: {},
+    sub, shipFee: fee, shipRule: { fee: (data.shipping || {}).fee || 0, freeOver: (data.shipping || {}).freeOver || 0 }, total: sub + fee, pointsUsed: pts, payAmount: sub + fee - pts, reqKey, status: "pending", createdAt: new Date().toISOString(), shipments: {},
   };
   await orders().setJSON(id, order);
   const idx = (await userIdx().get(user.id, { type: "json" })) || [];

@@ -145,8 +145,8 @@ export async function payReviewPoints(o) {
   return n;
 }
 /* 환불·취소: 지급 전이면 지급 취소, 지급했으면 회수. brand 를 주면 그 브랜드 줄만 */
-export async function voidReviewPoints(o, brand) {
-  for (const r of (await allReviews()).filter((x) => x.orderId === o.id && (!brand || x.brand === brand) && (x.ptDone === true || x.ptDone === false))) {
+export async function voidReviewPoints(o, brand, ids) {
+  for (const r of (await allReviews()).filter((x) => x.orderId === o.id && (!brand || x.brand === brand) && (!ids || ids.has(x.productId)) && (x.ptDone === true || x.ptDone === false))) {
     if (r.ptDone === true) await clawReview(r.userId, r.orderId, r.productId, "환불로 회수").catch(() => {});
     r.ptDone = "void"; await save(r);
   }
