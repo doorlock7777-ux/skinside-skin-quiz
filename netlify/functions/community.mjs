@@ -8,7 +8,7 @@ export default async (req) => { await loadBrands();
   const u = new URL(req.url), p = u.pathname.replace(/\/$/, "");
   if (p === "/api/feed" && req.method === "GET") {
     const { map } = await loadProducts(req);
-    return json(await feedPage(await allReviews(), { page: Math.max(1, Math.floor(Number(u.searchParams.get("page")) || 1)), size: 10, me, productsMap: map, product: String(u.searchParams.get("product") || ""), only: String(u.searchParams.get("id") || ""), recent: String(u.searchParams.get("recent") || "").split(",").slice(0, 5) }));
+    return json(await feedPage(await allReviews(), { page: Math.max(1, Math.floor(Number(u.searchParams.get("page")) || 1)), size: 10, me, productsMap: map, product: String(u.searchParams.get("product") || ""), q: String(u.searchParams.get("q") || "").slice(0, 60), only: String(u.searchParams.get("id") || ""), recent: String(u.searchParams.get("recent") || "").split(",").slice(0, 5) }));
   }
   if (p === "/api/feed/comments" && req.method === "GET") { const r = await listComments(String(u.searchParams.get("id") || ""), me); return r.error ? json(r, 404) : json(r); }
   if (!user) return json({ error: "로그인이 필요해요" }, 401);
