@@ -140,12 +140,29 @@ function list(title, ps, cur, q){ ps = sorted(ps);
 
 /* 상세 */
 function stars(n){ var s = ""; for(var i = 1; i <= 5; i++) s += i <= n ? "★" : '<span style="color:var(--line)">★</span>'; return '<span style="color:#ffb400;letter-spacing:1px">' + s + '</span>'; }
+/* 후기 목록(제품 상세·검색 결과 공용): 피드와 같은 카드라서 좋아요·댓글·공유·구매하기가 어디서든 된다 */
+function rvCards(boxId, qs, opt){
+  var box = document.getElementById(boxId); if(!box) return;
+  var st = {page:1, ids:{}};
+  function go(){
+    fetch("/api/feed?page=" + st.page + "&recent=" + encodeURIComponent((ls("sk_recent") || []).join(",")) + qs).then(function(r){ return r.ok ? r.json() : {items:[]}; }).then(function(j){
+      var bx = document.getElementById(boxId); if(!bx) return;
+      var old = bx.querySelector("[data-rvmore]"); if(old) old.remove();
+      var its = (j.items || []).filter(function(x){ if(st.ids[x.id]) return false; st.ids[x.id] = 1; return true; });
+      if(st.page === 1 && !its.length){ bx.innerHTML = '<p class="sub">' + ((opt && opt.empty) || "아직 후기가 없어요.") + '</p>'; return; }
+      if(st.page === 1) bx.innerHTML = "";
+      bx.insertAdjacentHTML("beforeend", its.map(function(x){ return fdPost(x, opt); }).join("") + (j.hasMore ? '<div data-rvmore style="padding:8px 0"><button type="button" class="btn sub2" style="width:100%">후기 더 보기</button></div>' : ''));
+      var mb = bx.querySelector("[data-rvmore] button"); if(mb) mb.onclick = function(){ st.page++; go(); };
+    }).catch(function(){ var bx = document.getElementById(boxId); if(bx && st.page === 1) bx.innerHTML = '<p class="sub">후기를 불러오지 못했어요.</p>'; });
+  }
+  box.innerHTML = '<p class="sub">불러오는 중</p>'; go();
+}
 function loadReviews(id){
   var box = document.getElementById("rvbox"); if(!box) return;
   fetch("/api/review?product=" + encodeURIComponent(id)).then(function(r){ return r.json(); }).then(function(j){
     if(!document.getElementById("rvbox")) return;
-    box.innerHTML = '<b>구매 후기 ' + (j.count ? stars(Math.round(j.avg)) + ' ' + j.avg + ' (' + j.count + '개)' : '') + '</b>' + (j.reviews.length ? j.reviews.slice(0, 20).map(function(r){
-      return '<div style="padding:10px 0;border-top:1px solid var(--line)"><div>' + stars(r.rating) + (r.best ? ' <span style="font-size:12px;font-weight:800;color:var(--pri)">베스트</span>' : '') + ' <span class="s" style="margin-left:6px">' + esc(r.userName) + ' · ' + new Date(r.createdAt).toLocaleDateString("ko-KR") + '</span></div><p style="margin:6px 0 0;white-space:pre-wrap">' + esc(r.text) + '</p>' + ((r.photos && r.photos.length) ? '<div class="rv-ph">' + r.photos.map(function(u){ return '<img loading="lazy" decoding="async" src="' + esc(u) + '" data-full="' + esc(u) + '" alt="후기 사진">'; }).join("") + '</div>' : '') + '</div>'; }).join("") : '<p class="sub">아직 후기가 없어요. 첫 후기를 남겨주세요.</p>');
+    box.innerHTML = '<b>구매 후기 ' + (j.count ? stars(Math.round(j.avg)) + ' ' + j.avg + ' (' + j.count + '개)' : '') + '</b><p class="sub" style="margin:4px 0 8px">후기 아래 "구매하기"를 누르고 사면 후기 작성자에게 포인트가 적립돼요.</p><div id="rvl" class="rvl"></div>';
+    rvCards("rvl", "&product=" + encodeURIComponent(id), {noProd:true, empty:"아직 후기가 없어요. 첫 후기를 남겨주세요."});
   }).catch(function(){ box.innerHTML = '<b>구매 후기</b><p class="sub">후기를 불러오지 못했어요.</p>'; });
 }
 function detail(id){
@@ -161,7 +178,7 @@ function detail(id){
     h += '<div class="note"><b>리뷰 3줄 요약' + (DEMO && p.reviews && p.reviews.length ? ' <span class="sub" style="font-weight:600">(미리보기 예시)</span>' : '') + '</b>' + (p.reviews && p.reviews.length ? '<ul class="rv">' + p.reviews.slice(0, 3).map(function(r){ return '<li>' + esc(r) + '</li>'; }).join("") + '</ul>' : '<p class="sub">아직 구매 후기가 없어요. 후기가 모이면 세 줄로 요약해 보여드려요.</p>') + '</div>';
     var s = D.shipping || {};
     if(CHECKOUT) h += '<div class="note"><b>배송</b><p>브랜드에서 직접 발송해요. 배송비 ' + won(s.fee) + ', ' + won(s.freeOver) + ' 이상 무료.</p></div>';
-    if(CHECKOUT) h += '<div class="note" id="rvbox"><b>구매 후기</b><p class="sub">불러오는 중</p></div>';
+    if(CHECKOUT) h += '<div class="rvbox" id="rvbox"><b>구매 후기</b><p class="sub">불러오는 중</p></div>';
     h += '</div></div><div class="cta"><div class="in">';
     if(p.soldOut) h += '<span class="btn off">품절</span>';
     else if(CHECKOUT) h += '<button class="btn sub2" id="ad">장바구니 담기</button><button class="btn" id="by">바로 구매</button>';
@@ -471,12 +488,12 @@ function showPoints(){
 /* 후기 탭: 글이 먼저 보이는 피드. 좋아요 / 댓글 / 공유 / 구매하기(후기 작성자에게 적립) */
 var FD = {items:[], page:1, more:false, focus:""};
 function fdAgo(iso){ var m = Math.floor((Date.now() - new Date(iso).getTime()) / 6e4); if(m < 1) return "방금 전"; if(m < 60) return m + "분 전"; if(m < 1440) return Math.floor(m / 60) + "시간 전"; if(m < 43200) return Math.floor(m / 1440) + "일 전"; return kdate(iso); }
-function fdPost(r){
+function fdPost(r, opt){
   var ph = (r.photos || []).slice(0, 3);
   return '<article class="fdp" data-fid="' + esc(r.id) + '"><div class="fd-h"><div class="av">' + esc((r.userName || "?").charAt(0)) + '</div><div class="who"><b>' + esc(r.userName) + (r.badge ? ' <i class="bdg">성실리뷰어</i>' : '') + '</b><span>' + fdAgo(r.createdAt) + ' · ' + stars(r.rating) + (r.best ? ' · <em>베스트</em>' : '') + '</span></div>' + (r.mine ? '' : '<button type="button" class="fd-rp" data-frp="' + esc(r.id) + '">신고</button>') + '</div>'
     + '<p class="fd-t">' + esc(r.text) + '</p>'
     + (ph.length ? '<div class="fd-ph n' + ph.length + '">' + ph.map(function(u){ return '<img src="' + esc(u) + '" alt="후기 사진" loading="lazy">'; }).join("") + '</div>' : '')
-    + '<a class="fd-p" href="#/p/' + esc(r.productId) + '"><div class="im">' + (r.img ? '<img src="' + esc(r.img) + '" alt="">' : '') + '</div><div><span>' + esc(r.brandName) + '</span><b>' + esc(r.productName) + '</b><em>' + (r.price ? won(r.price) : '') + '</em></div></a>'
+    + (opt && opt.noProd ? '' : '<a class="fd-p" href="#/p/' + esc(r.productId) + '"><div class="im">' + (r.img ? '<img src="' + esc(r.img) + '" alt="">' : '') + '</div><div><span>' + esc(r.brandName) + '</span><b>' + esc(r.productName) + '</b><em>' + (r.price ? won(r.price) : '') + '</em></div></a>')
     + '<div class="fd-c"><span data-flc>좋아요 ' + r.likes + '</span><span data-fcc>댓글 ' + r.comments + '</span></div>'
     + '<div class="fd-a"><button type="button" data-fl="' + esc(r.id) + '" class="' + (r.liked ? 'on' : '') + '">' + (r.liked ? '♥' : '♡') + ' 좋아요</button><button type="button" data-fc="' + esc(r.id) + '">댓글</button><button type="button" data-fs="' + esc(r.id) + '">공유</button><button type="button" class="buy' + (r.soldOut ? ' off' : '') + '" data-fb="' + esc(r.id) + '" data-fp="' + esc(r.productId) + '">' + (r.soldOut ? '품절' : '구매하기') + '</button></div>'
     + '<div class="fd-rpf" data-frpf="' + esc(r.id) + '" hidden></div><div class="fd-cm" data-fcm="' + esc(r.id) + '" hidden></div></article>';
@@ -505,7 +522,7 @@ document.addEventListener("click", function(e){
   }
   if((b = q("[data-fl]"))){ if(b.dataset.busy) return; b.dataset.busy = "1"; fdPost_("POST", "/api/feed/like", {id:rid}).then(function(j){ b.classList.toggle("on", j.liked); b.textContent = (j.liked ? "♥" : "♡") + " 좋아요"; art.querySelector("[data-flc]").textContent = "좋아요 " + j.likes; }).catch(function(x){ toast(x.message); }).then(function(){ delete b.dataset.busy; }); return; }
   if((b = q("[data-fs]"))){ var u = (DEMO ? "https://skinside.co.kr/store" : location.origin + "/store") + "#/feed/" + rid; if(navigator.share && !DEMO){ navigator.share({title:"스킨인사이드 후기", url:u}).catch(function(){}); } else { try{ navigator.clipboard.writeText(u).then(function(){ toast("후기 링크를 복사했어요"); }, function(){ toast(u); }); }catch(x){ toast(u); } } return; }
-  if((b = q("[data-fb]"))){ if(b.classList.contains("off")) return toast("품절된 제품이에요"); setRef(b.dataset.fp, rid); track(b.dataset.fp, "c"); seeRecent(b.dataset.fp); fdPost_("POST", "/api/feed/buy", {id:rid}).catch(function(){}); setH("#/p/" + encodeURIComponent(b.dataset.fp)); return; }
+  if((b = q("[data-fb]"))){ if(b.classList.contains("off")) return toast("품절된 제품이에요"); setRef(b.dataset.fp, rid); track(b.dataset.fp, "c"); seeRecent(b.dataset.fp); fdPost_("POST", "/api/feed/buy", {id:rid}).catch(function(){}); if((getH() || "").indexOf("#/p/" + encodeURIComponent(b.dataset.fp)) === 0){ toast("이 후기로 구매하면 작성자에게 적립돼요. 장바구니에 담아주세요"); window.scrollTo({top:0, behavior:"smooth"}); return; } setH("#/p/" + encodeURIComponent(b.dataset.fp)); return; }
   if((b = q("[data-fc]"))){
     var cm = art.querySelector("[data-fcm]"); if(!cm.hidden){ cm.hidden = true; return; } cm.hidden = false; cm.innerHTML = '<div class="s" style="padding:8px 0">불러오는 중</div>';
     fetch("/api/feed/comments?id=" + encodeURIComponent(rid)).then(function(r){ return r.json(); }).then(function(j){
@@ -546,7 +563,9 @@ function route(){
   if((m = h.match(/^#\/p\/(.+)/))) return detail(decodeURIComponent(m[1]));
   if((m = h.match(/^#\/c\/(.+)/))){ var k = decodeURIComponent(m[1]); return list(D.categories[k] || "제품", D.products.filter(function(p){ return p.cat === k; }), k); }
   if(h === "#/cat") return list("카테고리", D.products, "");
-  if((m = h.match(/^#\/search\/(.+)/))){ var q0 = decodeURIComponent(m[1]), q = q0.toLowerCase(); return list("'" + q0 + "' 검색 결과", D.products.filter(function(p){ return (p.name + p.brandName + p.brand + (KO[p.brandName] || "")).toLowerCase().indexOf(q) >= 0; }), "", q0); }
+  if((m = h.match(/^#\/search\/(.+)/))){ var q0 = decodeURIComponent(m[1]), q = q0.toLowerCase(); list("'" + q0 + "' 검색 결과", D.products.filter(function(p){ return (p.name + p.brandName + p.brand + (KO[p.brandName] || "")).toLowerCase().indexOf(q) >= 0; }), "", q0);
+    if(CHECKOUT){ var ft = $app.querySelector(".foot"); if(ft) ft.insertAdjacentHTML("beforebegin", '<div class="band"></div><div class="sec"><h2>후기 검색 결과</h2><div id="srv"></div></div>'); rvCards("srv", "&q=" + encodeURIComponent(q0), {empty:"'" + esc(q0) + "'에 맞는 후기가 없어요."}); }
+    return; }
   if(CHECKOUT && h === "#/cart") return cartPage();
   if(CHECKOUT && h === "#/checkout") return checkout(false);
   if(CHECKOUT && h === "#/checkout/direct") return checkout(true);

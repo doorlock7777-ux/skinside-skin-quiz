@@ -59,16 +59,27 @@ export async function recordBuy(rid, uid) {
    1) 내가 최근에 본 제품의 후기  2) 좋아요 많은 후기  3) 구매하기 많이 받은 후기  4) 최신 후기  5) 별점 높은 후기
    한 제품이 몰리지 않게(최근 6개 중 2개까지), 같은 사람 글이 연달아 나오지 않게 건너뛴다. */
 const PATTERN = [1, 2, 1, 3, 1, 4, 2, 1, 3, 5], PATTERN0 = [2, 3, 4, 2, 3, 5, 2, 4, 3, 5]; /* 최근 본 제품이 없으면 1번 줄 자리를 나머지로 채운다 */
-export function rankFeed(list, idx, recent) {
+/* 공정 노출: 상위 후기만 계속 상위에 남으면 구매 적립이 한쪽으로 쏠린다.
+   (1) 좋아요·구매 점수는 30일마다 반으로 줄어들고, (2) 좋아요순·구매순 줄은 상위 24개를 하루 단위로 섞어서(회원마다 다르게) 보여준다.
+   seed 가 없으면(시험 등) 섞지 않는다. 최신 줄(4번)은 그대로라 새 후기는 항상 한 자리를 받는다. */
+function seeded(seed) { let h = 2166136261; for (const c of String(seed)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 100000) / 100000; }; }
+function shuffleTop(arr, k, seed) {
+  if (!seed) return arr;
+  const rnd = seeded(seed), top = arr.slice(0, k), rest = arr.slice(k);
+  for (let i = top.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [top[i], top[j]] = [top[j], top[i]]; }
+  return top.concat(rest);
+}
+export function rankFeed(list, idx, recent, seed) {
   const rec = Array.isArray(recent) ? recent.filter(Boolean).slice(0, 5) : [];
   const L = (r) => (idx[r.id] || {}).l || 0, B = (r) => (idx[r.id] || {}).b || 0, T = (r) => new Date(r.createdAt).getTime() || 0;
   const tier = (r) => (r.rating >= 5 ? 0 : r.rating === 4 ? 1 : 2);
   const by = (...f) => (a, b) => { for (const g of f) { const d = g(a, b); if (d) return d; } return 0; };
-  const star = (a, b) => tier(a) - tier(b), likes = (a, b) => L(b) - L(a), buys = (a, b) => B(b) - B(a), fresh = (a, b) => T(b) - T(a);
+  const now = Date.now(), dec = (r) => Math.pow(0.5, Math.max(0, now - T(r)) / (30 * 864e5));
+  const star = (a, b) => tier(a) - tier(b), likes = (a, b) => L(b) * dec(b) - L(a) * dec(a), buys = (a, b) => B(b) * dec(b) - B(a) * dec(a), fresh = (a, b) => T(b) - T(a);
   const q = {
     1: list.filter((r) => rec.includes(r.productId)).sort(by((a, b) => rec.indexOf(a.productId) - rec.indexOf(b.productId), star, likes, buys, fresh)),
-    2: [...list].sort(by(star, likes, buys, fresh)),
-    3: [...list].sort(by(star, buys, likes, fresh)),
+    2: shuffleTop([...list].sort(by(star, likes, buys, fresh)), 24, seed && seed + "|2"),
+    3: shuffleTop([...list].sort(by(star, buys, likes, fresh)), 24, seed && seed + "|3"),
     4: [...list].sort(by(star, fresh, likes)),
     5: [...list].sort(by((a, b) => b.rating - a.rating, likes, fresh)),
   };
@@ -88,9 +99,12 @@ export function rankFeed(list, idx, recent) {
   }
   return out;
 }
-export async function feedPage(all, { page = 1, size = 10, me, productsMap, product, only, recent }) {
-  let l = all.filter((r) => vis(r) && (!product || r.productId === product) && (!only || r.id === only));
-  if (!only) l = rankFeed(l, await getIdx(), recent);
+export async function feedPage(all, { page = 1, size = 10, me, productsMap, product, only, recent, q }) {
+  const terms = String(q || "").toLowerCase().split(/\s+/).filter(Boolean).slice(0, 5);
+  const hay = (r) => { const p = (productsMap || {})[r.productId] || {}; return [r.text, r.productName, p.brandName, r.brand, p.brand].join(" ").toLowerCase(); };
+  let l = all.filter((r) => vis(r) && (!product || r.productId === product) && (!only || r.id === only) && (!terms.length || terms.every((t) => hay(r).includes(t))));
+  if (!only) l = rankFeed(l, await getIdx(), recent, new Date().toISOString().slice(0, 10) + "|" + (me || "g"));
+  if (product && !only) l = [...l.filter((r) => r.best), ...l.filter((r) => !r.best)]; /* 제품 상세에서는 베스트 후기를 먼저 */
   const total = l.length, from = (Math.max(1, page) - 1) * size;
   l = l.slice(from, from + size);
   const badges = await badgeDoc();

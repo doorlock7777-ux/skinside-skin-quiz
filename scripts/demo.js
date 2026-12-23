@@ -70,8 +70,11 @@ window.fetch = function(u, o){
     if(u === "/api/feed/comment/delete"){ var f4 = state.feed.filter(function(x){ return x.id === b.id; })[0]; if(f4) f4.comments = f4.comments.filter(function(c){ return c.id !== b.cid; }); save(); return res({ok:true}); }
     if(u === "/api/feed/report" || u === "/api/feed/buy") return res({ok:true});
     var one = u.indexOf("id=") >= 0 ? decodeURIComponent(u.split("id=")[1].split("&")[0]) : "";
-    var mine = (state.reviews || []).filter(function(r){ return r.mine; }).map(function(r){ return {id:r.id, productId:r.productId, userName:"홍*동", badge:false, rating:r.rating, best:false, text:r.text, photos:r.photos || [], likes:0, comments:[], createdAt:r.createdAt, mine:true}; });
-    var all = mine.concat(state.feed).filter(function(x){ return !one || x.id === one; });
+    var mine = (state.reviews || []).map(function(r){ return {id:r.id, productId:r.productId, userName:r.mine ? "홍*동" : (r.userName || "김*수"), badge:false, rating:r.rating, best:!!r.best, text:r.text, photos:r.photos || [], likes:0, comments:[], createdAt:r.createdAt, mine:!!r.mine}; });
+    var qpid = u.indexOf("product=") >= 0 ? decodeURIComponent(u.split("product=")[1].split("&")[0]) : "", qq = u.indexOf("q=") >= 0 ? decodeURIComponent(u.split(/[?&]q=/)[1].split("&")[0]).toLowerCase() : "";
+    if(!(qpid || qq)) mine = mine.filter(function(x){ return x.mine; });
+    var all = mine.concat(state.feed).filter(function(x){ return (!one || x.id === one) && (!qpid || x.productId === qpid) && (!qq || ((x.text || "") + ((MAP[x.productId] || {}).name || "")).toLowerCase().indexOf(qq) >= 0); });
+    if(qpid) all = all.filter(function(x){ return x.best; }).concat(all.filter(function(x){ return !x.best; }));
     return res({total:all.length, page:1, hasMore:false, items:all.map(function(x){ var p = MAP[x.productId] || {}; return {id:x.id, productId:x.productId, productName:p.name || "", brandName:p.brandName || "", img:p.img || "", price:pr0(p), soldOut:!!p.soldOut, rating:x.rating, text:x.text, photos:x.photos || [], userName:x.userName, badge:!!x.badge, best:!!x.best, createdAt:x.createdAt, likes:x.likes, liked:!!state.liked[x.id], comments:x.comments.length, mine:!!x.mine}; })});
   }
   if(u === "/api/order/confirm" && m === "POST"){ var oq = state.orders.filter(function(x){ return x.id === b.orderId; })[0]; if(!oq) return res({error:"주문을 찾을 수 없어요"}, 404); if(oq.status !== "shipped") return res({error:"배송이 모두 시작된 주문만 구매확정할 수 있어요"}, 400); oq.confirmedAt = new Date().toISOString(); save(); return res({ok:true, confirmedAt:oq.confirmedAt}); }

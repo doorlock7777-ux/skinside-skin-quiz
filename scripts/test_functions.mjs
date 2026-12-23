@@ -793,6 +793,9 @@ for (let i = 0; i < 5; i++) await call(brand, "/api/partner/login", "POST", { co
   const myRv = (await call(reviewsApi, "/api/review?product=livna-calm")).slice(1)[0]; const rid = myRv.reviews[0].id;
   [s, j] = await call(feedApi, "/api/feed"); ok(s === 200 && (j.items || []).some((x) => x.id === rid) && (j.items || []).every((x) => !x.liked && !x.mine), "로그인 없이 피드를 읽을 수 있어야 해요");
   [s, j] = await call(feedApi, "/api/feed/like", "POST", { id: rid }); ok(s === 401, "로그인 없이 좋아요가 돼요");
+  [s, j] = await call(feedApi, "/api/feed?q=" + encodeURIComponent("앰플 추천")); ok(s === 200 && (j.items || []).some((x) => x.id === rid), "후기 글로 검색이 안 돼요");
+  [s, j] = await call(feedApi, "/api/feed?q=" + encodeURIComponent("챕터3 율무")); ok((j.items || []).some((x) => x.id === rid), "제품 이름으로 후기 검색이 안 돼요");
+  [s, j] = await call(feedApi, "/api/feed?q=" + encodeURIComponent("없는단어qzx")); ok(s === 200 && (j.items || []).length === 0, "맞지 않는 검색어에 후기가 나와요");
   [s, j] = await call(feedApi, "/api/feed", "GET", null, UB);
   const it = (j.items || []).find((x) => x.id === rid);
   ok(s === 200 && it && it.likes === 0 && !it.liked && it.comments === 0 && it.badge === false && it.userName.includes("*") && it.productName && !JSON.stringify(j).includes("ua\""), "피드 항목이 달라요 " + JSON.stringify(j).slice(0, 300));
@@ -890,6 +893,7 @@ for (let i = 0; i < 5; i++) await call(brand, "/api/partner/login", "POST", { co
   ok(out.slice(0, 15).every((r, i, a) => !i || a[i - 1].userId !== r.userId), "같은 사람 후기가 연달아 나와요");
   ok(out.slice(0, 10).includes(list[19]) && out.slice(0, 10).includes(list[24]), "좋아요/구매하기 많은 후기가 위쪽에 없어요");
   const low = list.filter((r) => r.rating === 3).map((r) => out.indexOf(r)), hi = list.filter((r) => r.rating === 5).map((r) => out.indexOf(r)); ok(Math.min(...low) > 3 && hi.filter((i) => i < 10).length >= 8, "별 5개 후기가 우선이 아니에요");
+  const o3 = com.rankFeed(list, idx, [], "2026-12-23|u1"), o4 = com.rankFeed(list, idx, [], "2026-12-23|u1"), o5 = com.rankFeed(list, idx, [], "2026-12-24|u2"); ok(o3.length === list.length && JSON.stringify(o3.map((x) => x.id)) === JSON.stringify(o4.map((x) => x.id)), "같은 날 같은 회원은 같은 순서여야 해요"); ok(new Set(o5.map((x) => x.id)).size === list.length, "섞어도 후기가 빠지거나 겹치면 안 돼요");
   const o2 = com.rankFeed(list, idx, []); ok(o2.length === list.length && o2[0].rating === 5, "최근 본 제품이 없을 때 순서가 깨져요");
   /* 구매하기 집계: 본인, 같은 사람 중복은 세지 않는다 */
   await (await import(pathToFileURL(path.join(T, "functions/_reviews.mjs")))).reviewStore().setJSON("RB1", { id: "RB1", productId: "bonkorea-cl", userId: "uA", rating: 5, text: "순서용 후기", createdAt: new Date().toISOString(), status: "approved", userName: "홍*동" });
