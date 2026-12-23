@@ -791,7 +791,8 @@ for (let i = 0; i < 5; i++) await call(brand, "/api/partner/login", "POST", { co
   await lib.orders().setJSON("CA1", mk("CA1", [LV(1)], "shipped", 30, { userId: "ua", userName: "작가님", shipments: { livna: { carrier: "cj", tracking: "5550001", at: ago(300) } } }));
   [s, j] = await rvNew(UA, "CA1", "livna-calm", 5, "진정 앰플 정말 좋아요 추천합니다");
   const myRv = (await call(reviewsApi, "/api/review?product=livna-calm")).slice(1)[0]; const rid = myRv.reviews[0].id;
-  [s, j] = await call(feedApi, "/api/feed"); ok(s === 401, "로그인 없이 피드가 열려요");
+  [s, j] = await call(feedApi, "/api/feed"); ok(s === 200 && (j.items || []).some((x) => x.id === rid) && (j.items || []).every((x) => !x.liked && !x.mine), "로그인 없이 피드를 읽을 수 있어야 해요");
+  [s, j] = await call(feedApi, "/api/feed/like", "POST", { id: rid }); ok(s === 401, "로그인 없이 좋아요가 돼요");
   [s, j] = await call(feedApi, "/api/feed", "GET", null, UB);
   const it = (j.items || []).find((x) => x.id === rid);
   ok(s === 200 && it && it.likes === 0 && !it.liked && it.comments === 0 && it.badge === false && it.userName.includes("*") && it.productName && !JSON.stringify(j).includes("ua\""), "피드 항목이 달라요 " + JSON.stringify(j).slice(0, 300));
