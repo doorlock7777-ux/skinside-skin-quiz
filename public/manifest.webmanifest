@@ -1,0 +1,17 @@
+{
+  "name": "스킨인사이드",
+  "short_name": "스킨인사이드",
+  "description": "문장군이 직접 고른 남자 스킨케어 족보템을 한 곳에서.",
+  "lang": "ko",
+  "start_url": "/store?utm_source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#4E57A2",
+  "theme_color": "#4E57A2",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
