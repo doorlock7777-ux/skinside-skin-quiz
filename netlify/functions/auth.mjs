@@ -14,7 +14,7 @@ export default async (req) => {
   }
   /* 테스트 전용 로그인: 환경변수 TEST_LOGIN=1 인 시험용 사이트에서만 동작한다. 실제 사이트(skinside.co.kr)에는 절대 설정하지 않는다.
      카카오 앱 설정 없이 결제 흐름을 시험하려는 용도. ?as=이름 으로 서로 다른 시험 회원을 만들 수 있다. */
-  if (process.env.TEST_LOGIN === "1" && p === "/api/auth/kakao/start") {
+  if (process.env.TEST_LOGIN === "1" && p === "/api/auth/kakao/start" && !u.searchParams.get("real")) { /* ?real=1 이면 시험 로그인을 건너뛰고 진짜 카카오 로그인 */
     const as = (u.searchParams.get("as") || "tester").replace(/[^A-Za-z0-9]/g, "").slice(0, 20) || "tester";
     const next = /^#\/[\w\-\/%.]*$/.test(u.searchParams.get("next") || "") ? u.searchParams.get("next") : "";
     const h = new Headers({ location: "/store" + next });
