@@ -75,7 +75,7 @@ function drawTabs(){
   var h = getH() || "#/", n = cartCount(), open = CFG.STORE_OPEN;
   document.querySelector(".tabs").hidden = open && /^#\/(p\/|checkout)/.test(h);
   var hc = document.getElementById("hc"), hb = document.getElementById("hb");
-  if(hc){ hc.hidden = !(CHECKOUT && open) || /^#\/(cart|checkout|done)/.test(h); hb.hidden = !n; hb.textContent = n; }
+  if(hc){ hc.hidden = !(CHECKOUT && open) || /^#\/(cart|checkout|done)/.test(h); var pv = hc.dataset.n === undefined ? n : +hc.dataset.n; hb.hidden = !n; hb.textContent = n > 99 ? "99+" : n; if(n > pv){ hc.classList.remove("bump"); void hc.offsetWidth; hc.classList.add("bump"); } hc.dataset.n = n; }
   var act = /^#\/feed/.test(h) ? "feed" : /^#\/(cart|checkout)/.test(h) ? "cart" : /^#\/(me|orders|points|done)/.test(h) ? "me" : /^#\/admin/.test(h) ? "" : "store";
   $nv.innerHTML = SkTabs.html({inStore:true, active:act, demo:DEMO, quizHref:QZ, attr:QT, cart:n});
 }
