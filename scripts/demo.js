@@ -58,7 +58,7 @@ window.fetch = function(u, o){
   }
   /* 후기 피드 (미리보기 예시 데이터) */
   if(/^\/api\/feed/.test(u)){
-    if(!state.user) return res({error:"로그인이 필요해요"}, 401);
+    if(!state.user && m !== "GET") return res({error:"로그인이 필요해요"}, 401);
     state.feed = state.feed || [
       {id:"F1", productId:"minic-allinone", userName:"김*수", badge:true, rating:5, best:true, text:"세안하고 이거 하나만 바르는데 다른 걸 쓸 필요가 없어졌어요. 끈적임 없고 아침에 얼굴 붉어짐도 많이 줄었어요. 2주째 쓰는 중인데 올인원 하나 + 장벽크림 조합이 진짜 편합니다.", photos:[], likes:12, comments:[{id:"c1", name:"박*호", text:"저도 이 조합 쓰고 있어요", at:new Date(Date.now() - 36e5).toISOString()}], createdAt:new Date(Date.now() - 3 * 36e5).toISOString()},
       {id:"F2", productId:"livna-calm", userName:"이*진", badge:false, rating:4, best:false, text:"여드름 올라올 때 꺼내 바르는 앰플이에요. 다음 날 확실히 가라앉아요. 가격이 조금 있지만 마켓가에 사면 부담 없어요.", photos:[], likes:5, comments:[], createdAt:new Date(Date.now() - 26 * 36e5).toISOString()},

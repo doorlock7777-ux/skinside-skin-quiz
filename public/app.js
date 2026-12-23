@@ -111,10 +111,22 @@ function home(){
     var em = [buys(best) > 100 ? '이번 주 ' + buys(best).toLocaleString("ko-KR") + '명이 구매' : '', disc(best) ? '최대 ' + disc(best) + '% 할인' : ''].filter(Boolean).join(' · ');
     h += '<div class="band"></div><div class="sec"><h2>지금 가장 많이 구매하는 제품</h2><a class="best" ' + lnk(best) + '><div class="im">' + img(best) + '</div><div>' + (em ? '<div class="em">' + em + '</div>' : '') + '<div class="nm">' + esc(best.name) + '</div><div class="big">' + won(best.price) + '</div></div></a></div>';
   }
+  if(CHECKOUT) h += '<div class="band"></div><div class="sec" id="hrv" hidden></div>';
   h += '<div class="band"></div><div class="sec"><h2>인기 제품</h2><div class="grid">' + byPop(D.products).map(card).join("") + '</div></div>';
   h += foot();
   $app.innerHTML = h;
   bindSearch();
+  if(CHECKOUT) homeReviews();
+}
+function homeReviews(){
+  fetch("/api/feed?page=1&recent=" + encodeURIComponent((ls("sk_recent") || []).join(","))).then(function(r){ return r.ok ? r.json() : {items:[]}; }).then(function(j){
+    var box = document.getElementById("hrv"), it = (j.items || []).filter(function(x){ return x.rating >= 4; }).slice(0, 8); if(!box || !it.length) return;
+    box.hidden = false;
+    box.innerHTML = '<div style="display:flex;align-items:baseline;justify-content:space-between"><h2>지금 올라온 후기</h2><a href="#/feed" style="font-size:13px;font-weight:700;color:var(--pri)">전체 보기 ›</a></div><div class="hrv">' + it.map(function(x){
+      var ph = (x.photos || [])[0];
+      return '<a class="hrc" href="#/feed/' + esc(x.id) + '">' + (ph ? '<img src="' + esc(ph) + '" alt="후기 사진" loading="lazy">' : '<div class="hrn">' + esc((x.productName || "").slice(0, 14)) + '</div>') + '<div class="hrb">' + stars(x.rating) + '<p>' + esc(x.text) + '</p><span>' + esc(x.productName) + '</span></div></a>';
+    }).join("") + '</div>';
+  }).catch(function(){});
 }
 function foot(){ return '<div class="foot">스킨인사이드 마켓<br>제품은 각 브랜드에서 직접 발송합니다. 교환과 반품은 브랜드 기준을 따릅니다.<br><a href="' + esc(CFG.KAKAO_URL) + '" target="_blank" rel="noopener" style="text-decoration:underline">카카오톡 채널 문의</a></div>'; }
 function sortBar(){ return '<div class="chips" style="margin-top:10px">' + [["pop","인기순"],["disc","할인율순"],["low","낮은 가격순"]].map(function(x){ return '<button class="chip' + (SORT === x[0] ? ' on' : '') + '" data-sort="' + x[0] + '">' + x[1] + '</button>'; }).join("") + '</div>'; }
@@ -470,7 +482,6 @@ function fdPost(r){
     + '<div class="fd-rpf" data-frpf="' + esc(r.id) + '" hidden></div><div class="fd-cm" data-fcm="' + esc(r.id) + '" hidden></div></article>';
 }
 function feed(focus){
-  if(!user){ $app.innerHTML = '<div class="sec"><h1>후기</h1></div>' + (CFG.LOGIN ? loginBox("#/feed") : '<div class="sec"><div class="ntc">로그인 기능은 준비 중이에요.</div></div>'); return; }
   FD = {items:[], page:1, more:false, focus:focus || ""};
   $app.innerHTML = '<div class="sec"><h1>후기</h1></div><div id="fdl"><div class="empty">불러오는 중</div></div>';
   fdLoad();
@@ -478,7 +489,6 @@ function feed(focus){
 function fdLoad(){
   fetch("/api/feed?page=" + FD.page + "&recent=" + encodeURIComponent((ls("sk_recent") || []).join(",")) + (FD.focus ? "&id=" + encodeURIComponent(FD.focus) : "")).then(function(r){ return r.status === 401 ? {error:1} : r.json(); }).then(function(j){
     var box = document.getElementById("fdl"); if(!box) return;
-    if(j.error){ user = null; box.innerHTML = loginBox("#/feed"); return; }
     var have = {}; FD.items.forEach(function(x){ have[x.id] = 1; }); FD.items = FD.items.concat((j.items || []).filter(function(x){ return !have[x.id]; })); FD.more = !!j.hasMore;
     box.innerHTML = (FD.focus ? '<a class="fd-write" href="#/feed" style="margin:0 20px 10px;display:block">&#8249; 전체 후기 보기</a>' : '') + (FD.items.length ? FD.items.map(fdPost).join("") : '<div class="empty">아직 후기가 없어요.<br>주문한 제품에 후기를 남기면 여기에 올라와요.</div>') + (FD.more ? '<div style="padding:8px 20px 24px"><button type="button" class="btn sub2" id="fdmore" style="width:100%">후기 더 보기</button></div>' : '');
     var mb = document.getElementById("fdmore"); if(mb) mb.onclick = function(){ FD.page++; fdLoad(); };
@@ -489,6 +499,10 @@ function fdCommentHtml(c){ return '<div class="cmt" data-cid="' + esc(c.id) + '"
 document.addEventListener("click", function(e){
   var t = e.target, q = function(sel){ return t.closest && t.closest(sel); }, b, art = q(".fdp"), rid = art ? art.dataset.fid : "";
   if(!art) return;
+  if(!user && (q("[data-fl]") || q("[data-fc]") || q("[data-frp]") || q("[data-fcd]") || q("[data-fcr]") || q("[data-frs]") || q("[data-fcs]"))){
+    if(CFG.LOGIN && !DEMO) location.href = "/api/auth/kakao/start?next=" + encodeURIComponent(getH() || "#/feed"); else toast("로그인하면 이용할 수 있어요");
+    return;
+  }
   if((b = q("[data-fl]"))){ if(b.dataset.busy) return; b.dataset.busy = "1"; fdPost_("POST", "/api/feed/like", {id:rid}).then(function(j){ b.classList.toggle("on", j.liked); b.textContent = (j.liked ? "♥" : "♡") + " 좋아요"; art.querySelector("[data-flc]").textContent = "좋아요 " + j.likes; }).catch(function(x){ toast(x.message); }).then(function(){ delete b.dataset.busy; }); return; }
   if((b = q("[data-fs]"))){ var u = (DEMO ? "https://skinside.co.kr/store" : location.origin + "/store") + "#/feed/" + rid; if(navigator.share && !DEMO){ navigator.share({title:"스킨인사이드 후기", url:u}).catch(function(){}); } else { try{ navigator.clipboard.writeText(u).then(function(){ toast("후기 링크를 복사했어요"); }, function(){ toast(u); }); }catch(x){ toast(u); } } return; }
   if((b = q("[data-fb]"))){ if(b.classList.contains("off")) return toast("품절된 제품이에요"); setRef(b.dataset.fp, rid); track(b.dataset.fp, "c"); seeRecent(b.dataset.fp); fdPost_("POST", "/api/feed/buy", {id:rid}).catch(function(){}); setH("#/p/" + encodeURIComponent(b.dataset.fp)); return; }
